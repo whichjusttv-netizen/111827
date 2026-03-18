@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>AI Chat Clean</title>
+
+<style>
+body{
+  margin:0;
+  font-family: Arial;
+  background:#0b0f19;
+  color:white;
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+}
+
+header{
+  display:flex;
+  justify-content:space-between;
+  padding:15px;
+  background:#111827;
+}
+
+#chat{
+  flex:1;
+  overflow:auto;
+  padding:20px;
+  max-width:800px;
+  width:100%;
+  margin:auto;
+}
+
+.msg{
+  padding:12px;
+  margin:10px 0;
+  border-radius:10px;
+  max-width:70%;
+}
+
+.user{
+  background:#2563eb;
+  margin-left:auto;
+}
+
+.bot{
+  background:#1f2937;
+}
+
+#inputBox{
+  display:flex;
+  padding:15px;
+  border-top:1px solid #222;
+  max-width:800px;
+  margin:auto;
+  width:100%;
+}
+
+#input{
+  flex:1;
+  padding:12px;
+  border-radius:8px;
+  border:none;
+  background:#111827;
+  color:white;
+}
+
+button{
+  margin-left:10px;
+  padding:10px 15px;
+  border:none;
+  border-radius:8px;
+  background:#4f46e5;
+  color:white;
+  cursor:pointer;
+}
+
+#settings{
+  position:fixed;
+  top:0;
+  right:0;
+  width:320px;
+  height:100%;
+  background:#111827;
+  padding:20px;
+  transform:translateX(100%);
+  transition:0.3s;
+}
+
+#settings.show{
+  transform:translateX(0);
+}
+
+.setting-box{
+  margin-bottom:15px;
+}
+
+.setting-box input{
+  width:100%;
+  padding:10px;
+  margin-top:5px;
+  background:#0b0f19;
+  color:white;
+  border:none;
+  border-radius:6px;
+}
+
+.save-btn{
+  width:100%;
+  background:#22c55e;
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <h3>AI Chat</h3>
+  <button onclick="toggleSettings()">⚙️</button>
+</header>
+
+<div id="chat"></div>
+
+<div id="inputBox">
+  <input id="input" placeholder="Ask anything...">
+  <button onclick="send()">Send</button>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings">
+  <h2>Settings</h2>
+
+  <div class="setting-box">
+    <label>API Key</label>
+    <input id="api">
+  </div>
+
+  <div class="setting-box">
+    <label>Model</label>
+    <input id="model">
+  </div>
+
+  <button class="save-btn" onclick="save()">Save</button>
+</div>
+
+<script>
+let API = localStorage.getItem("api") || "";
+let MODEL = localStorage.getItem("model") || "";
+
+document.getElementById("api").value = API;
+document.getElementById("model").value = MODEL;
+
+if(API){
+  addMsg("Hello User 👋","bot");
+}
+
+function toggleSettings(){
+  document.getElementById("settings").classList.toggle("show");
+}
+
+function save(){
+  API = document.getElementById("api").value.trim();
+  MODEL = document.getElementById("model").value.trim();
+
+  if(!API || !MODEL){
+    alert("Enter API & Model");
+    return;
+  }
+
+  localStorage.setItem("api", API);
+  localStorage.setItem("model", MODEL);
+
+  // CLOSE PANEL
+  document.getElementById("settings").classList.remove("show");
+
+  addMsg("✅ Settings Applied","bot");
+}
+
+function addMsg(text, cls){
+  let div = document.createElement("div");
+  div.className = "msg " + cls;
+  div.innerText = text;
+  document.getElementById("chat").appendChild(div);
+  document.getElementById("chat").scrollTop = 999999;
+}
+
+async function send(){
+  let text = document.getElementById("input").value.trim();
+  if(!text) return;
+
+  if(!API || !MODEL){
+    addMsg("⚠️ Set API first","bot");
+    return;
+  }
+
+  addMsg(text,"user");
+  document.getElementById("input").value = "";
+
+  let loading = document.createElement("div");
+  loading.className="msg bot";
+  loading.innerText="Thinking...";
+  document.getElementById("chat").appendChild(loading);
+
+  try{
+    let res = await fetch("https://openrouter.ai/api/v1/chat/completions",{
+      method:"POST",
+      headers:{
+        "Authorization":"Bearer " + API,
+        "Content-Type":"application/json"
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        messages:[{role:"user",content:text}]
+      })
+    });
+
+    let data = await res.json();
+    loading.remove();
+
+    let reply = data.choices?.[0]?.message?.content || "Error";
+    addMsg(reply,"bot");
+
+  }catch(e){
+    loading.remove();
+    addMsg("API Error ❌","bot");
+  }
+}
+</script>
+
+</body>
+</html>
